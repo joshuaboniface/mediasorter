@@ -72,35 +72,35 @@ def sort_tv_file(config, srcpath, dstpath):
     episode_id = 0
     next_match_flag_episode = False
     for idx, element in enumerate(split_filename):
-        if re.search('[Ss][0-9]+[Ee][0-9]+', element):
+        if re.search(r'[Ss][0-9]+[Ee][0-9]+', element):
             sxxeyy_idx = idx
-            seid = re.findall('[Ss]([0-9]+)[Ee]([0-9]+)', element)[0]
+            seid = re.findall(r'[Ss]([0-9]+)[Ee]([0-9]+)', element)[0]
             season_id = int(seid[0])
             episode_id = int(seid[1])
     if sxxeyy_idx < 1:
         for idx, element in enumerate(split_filename):
-            if re.search('[Ss][0-9]+', element):
+            if re.search(r'[Ss][0-9]+', element):
                 if sxxeyy_idx < 1:
                     sxxeyy_idx = idx
-                seid = re.findall('[Ss]([0-9]+)', element)[0]
-                season_id = int(seid[0])
-            if re.search('[Ee][0-9]+', element):
+                seid = re.findall(r'[Ss]([0-9]+)', element)[0]
+                season_id = int(seid)
+            if re.search(r'[Ee][0-9]+', element):
                 if sxxeyy_idx < 1:
                     sxxeyy_idx = idx
-                seid = re.findall('[Ee]([0-9]+)', element)[0]
-                episode_id = int(seid[0])
-            if re.search('[Ee]pisode', element):
+                seid = re.findall(r'[Ee]([0-9]+)', element)[0]
+                episode_id = int(seid)
+            if re.search(r'[Ee]pisode', element):
                 if sxxeyy_idx < 1:
                     sxxeyy_idx = idx
                     if not re.findall(r'[0-9]+', element)[0]:
                         next_match_flag_episode = True
                         continue
                     else:
-                        seid = re.findall('([0-9]+)', element)[0]
-                        episode_id = int(seid[0])
+                        seid = re.findall(r'([0-9]+)', element)[0]
+                        episode_id = int(seid)
             if next_match_flag_episode:
-                seid = re.findall('([0-9]+)', element)[0]
-                episode_id = int(seid[0])
+                seid = re.findall(r'([0-9]+)', element)[0]
+                episode_id = int(seid)
             if episode_id > 0:
                 if season_id == 0:
                     season_id = 1
@@ -245,8 +245,8 @@ def sort_tv_file(config, srcpath, dstpath):
 
     if config['suffix_the']:
         # Fix leading The's in the series title
-        if re.match('[Tt]he\s(.*)', series_title):
-            series_title = re.match('[Tt]he\s(.*)', series_title).group(1) + ', The'
+        if re.match(r'[Tt]he\s(.*)', series_title):
+            series_title = re.match(r'[Tt]he\s(.*)', series_title).group(1) + ', The'
 
     # Build the final path+filename
     dst_path = '{dst}/{series}/Season {sid}'.format(
@@ -300,7 +300,7 @@ def sort_movie_file(config, srcpath, dstpath, metainfo_tag):
     search_movie_year = "0000"
     for idx, element in enumerate(split_filename):
         # A year is an element exactly matching 4 numerals optionally wrapped in parens
-        match = re.match('^\(?([0-9]{4})\)?$', element)
+        match = re.match(r'^\(?([0-9]{4})\)?$', element)
         if match:
             year_idx = idx
             search_movie_year = match.group(1)
@@ -315,7 +315,7 @@ def sort_movie_file(config, srcpath, dstpath, metainfo_tag):
         movie_id_override = config['movie_id_overrides'].get(id_movie_title)
     search_movie_title = '+'.join([x.lower() for x in raw_movie_title])
     # Remove the first "The" from the title when searching to avoid weird conflicts
-    search_movie_title = re.sub('[Tt]he\+', '', search_movie_title, 1)
+    search_movie_title = re.sub(r'[Tt]he\+', '', search_movie_title, count=1)
     # Apply overrides
     if search_movie_title in config['search_overrides']:
         search_movie_title = config['search_overrides'][search_movie_title]
@@ -380,8 +380,8 @@ def sort_movie_file(config, srcpath, dstpath, metainfo_tag):
 
     if config['suffix_the']:
         # Fix leading The's in the movie title
-        if re.match('[Tt]he\s(.*)', movie_title):
-            movie_title = re.match('[Tt]he\s(.*)', movie_title).group(1) + ', The'
+        if re.match(r'[Tt]he\s(.*)', movie_title):
+            movie_title = re.match(r'[Tt]he\s(.*)', movie_title).group(1) + ', The'
 
     # Build the final path+filename
     dst_path = '{dst}/{movie} ({year})'.format(
