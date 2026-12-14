@@ -69,6 +69,12 @@ mediasorter:
             #  * "key": the TMDB API key specified above
             #  * "title": the movie name query, extracted from the source filename
             path: "search/movie?api_key={key}&query={title}"
+
+            # Movie path for TMDB to get a specific movie, for ID overrides; should generally not be changed
+            # Variables replaced at runtime:
+            #  * "key": the TMDB API key specified above
+            #  * "id": the movie ID from id_overrides
+            movie_path: "movie/{id}?api_key={key}"
        
     # Source file parameters
     parameters:
@@ -141,6 +147,19 @@ mediasorter:
     search_overrides:
       "s w a t": "swat"
       "law and order": "law & order"
+
+    # ID overrides
+    # Useful if the search does not find the right show or movie at all, even with a search override.
+    # The key is the (lowercase) title from the source filename, and the value is the TVDB series ID
+    # (tv) or TMDB movie ID (movie), shown on the title's page on thetvdb.com or themoviedb.org.
+    # The search is skipped for these, and they take priority over any search override.
+    # Movie keys can end with the year from the filename, to match only that version of a movie.
+    # NOTE: Unlike in search_overrides, movies here use normal spaces, and keep any leading "the".
+    id_overrides:
+      tv:
+        "the newsroom": 256227
+      movie:
+        "dune 2021": 438631
 
     # Name overrides
     # Useful if there is a show you want to "rename" to a different name than what the metadata

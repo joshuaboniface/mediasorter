@@ -59,6 +59,24 @@ search_overrides:
 
 This is currently the only *provided* example for demonstration purposes, but it can happen to many different titles. If you find a title that returns no results consider adding it to this list on your local system.
 
+## ID Overrides
+
+Sometimes, no search term will return the right TV show or movie. In that case, you can map the title directly to its ID in the configuration file, which skips the search entirely. For example:
+
+```
+id_overrides:
+  tv:
+    "the newsroom": 256227
+  movie:
+    "dune 2021": 438631
+```
+
+The key is the title as extracted from the filename, in lowercase and separated by spaces. The value is the series ID from [TheTVDB](https://thetvdb.com) for TV shows, or the movie ID from [The Movie DB](https://www.themoviedb.org) for movies (the number in the movie page's URL).
+
+For movies, the key can optionally end with the year from the filename, as above, to match only that version of the movie. A key without a year matches any year; if both exist, the one with the year is used. Note that, unlike in `search_overrides`, movie titles here are *not* joined by `+`, and any leading "the" is kept.
+
+If a title is in both `search_overrides` and `id_overrides`, the ID is used. Name overrides still apply afterwards.
+
 ## Name Overrides
 
 Sometimes, the name returned by the metadata providers might not match what you want to sort as. Thus `mediasorter` can override titles based on a list provided in the configuration file. For example, if you want the TV show "Star Trek" to be named "Star Trek: The Original Series" instead, it can be overridden like so:

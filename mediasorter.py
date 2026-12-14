@@ -121,9 +121,13 @@ def sort_tv_file(config, srcpath, dstpath):
             continue
         raw_series_title.append(word)
     search_series_title = ' '.join([x.lower() for x in raw_series_title])
-    if search_series_title in config['search_overrides']:
+    # An explicit series ID takes priority over a search override
+    series_id_override = config['tv_id_overrides'].get(search_series_title)
+    if not series_id_override and search_series_title in config['search_overrides']:
         search_series_title = config['search_overrides'][search_series_title]
     logger(config, "Raw file info:    series='{}' S={} E={}".format(search_series_title, season_id, episode_id))
+    if series_id_override:
+        logger(config, "Using TVDB series ID override:   {}".format(series_id_override))
 
     # Log in to TVDB
     tvdb_login_url = "{}/login".format(config['tvdb_api_base'])
@@ -141,23 +145,28 @@ def sort_tv_file(config, srcpath, dstpath):
 
     tvdb_headers = {"Authorization": "Bearer {}".format(tvdb_token)}
 
-    # Fetch series information from TVDB
-    show_path = config['tvdb_api_search_path'].format(show=requests.utils.quote(search_series_title))
-    show_url = '{}/{}'.format(config['tvdb_api_base'], show_path)
-    logger(config, "TVDB API Search URL:   {}".format(show_url))
-    try:
-        response = requests.get(show_url, headers=tvdb_headers)
-        show_data = response.json()
-        if show_data["status"] != "success":
-            raise ValueError
-    except Exception:
-        logger(config, "ERROR: Failed to find results for {}".format(show_url))
-        return False, False
+    if series_id_override:
+        # We already know the series ID, so skip the search entirely
+        series_tvdb_ids = [series_id_override]
+        lookup_source = "series ID override {}".format(series_id_override)
+    else:
+        # Fetch series information from TVDB
+        show_path = config['tvdb_api_search_path'].format(show=requests.utils.quote(search_series_title))
+        show_url = '{}/{}'.format(config['tvdb_api_base'], show_path)
+        logger(config, "TVDB API Search URL:   {}".format(show_url))
+        try:
+            response = requests.get(show_url, headers=tvdb_headers)
+            show_data = response.json()
+            if show_data["status"] != "success":
+                raise ValueError
+        except Exception:
+            logger(config, "ERROR: Failed to find results for {}".format(show_url))
+            return False, False
+        series_tvdb_ids = [series['tvdb_id'] for series in show_data['data']]
+        lookup_source = show_url
 
     found_episode = None
-    for series in show_data['data']:
-        series_tvdb_id = series['tvdb_id']
-
+    for series_tvdb_id in series_tvdb_ids:
         # Get episodes list from TVDB
         series_path = config['tvdb_api_series_path'].format(id=series_tvdb_id, season=season_id, episode=episode_id)
         series_url = '{}/{}'.format(config['tvdb_api_base'], series_path)
@@ -173,7 +182,7 @@ def sort_tv_file(config, srcpath, dstpath):
             continue
 
     if not found_episode:
-        logger(config, "ERROR: Failed to find results for {}".format(show_url))
+        logger(config, "ERROR: Failed to find results for {}".format(lookup_source))
         return False, False
     
     # Handle translations
@@ -299,6 +308,11 @@ def sort_movie_file(config, srcpath, dstpath, metainfo_tag):
 
     # Series title: start to year_idx
     raw_movie_title = split_filename[0:year_idx]
+    # An explicit movie ID takes priority over a search override; try "title year" first, then "title"
+    id_movie_title = ' '.join([x.lower() for x in raw_movie_title])
+    movie_id_override = config['movie_id_overrides'].get('{} {}'.format(id_movie_title, search_movie_year))
+    if not movie_id_override:
+        movie_id_override = config['movie_id_overrides'].get(id_movie_title)
     search_movie_title = '+'.join([x.lower() for x in raw_movie_title])
     # Remove the first "The" from the title when searching to avoid weird conflicts
     search_movie_title = re.sub('[Tt]he\+', '', search_movie_title, 1)
@@ -308,14 +322,24 @@ def sort_movie_file(config, srcpath, dstpath, metainfo_tag):
     logger(config, "Raw file info:    movie='{}' year={}".format(search_movie_title, search_movie_year))
 
     # Fetch movie information from TMDB
-    movie_path = config['tmdb_api_path'].format(key=config['tmdb_api_key'], title=requests.utils.quote(search_movie_title))
+    if movie_id_override:
+        # We already know the movie ID, so skip the search entirely
+        logger(config, "Using TMDB movie ID override:   {}".format(movie_id_override))
+        movie_path = config['tmdb_api_movie_path'].format(key=config['tmdb_api_key'], id=movie_id_override)
+    else:
+        movie_path = config['tmdb_api_path'].format(key=config['tmdb_api_key'], title=requests.utils.quote(search_movie_title))
     movie_url = '{}/{}'.format(config['tmdb_api_base'], movie_path)
     logger(config, "TMDB API URL:     {}".format(movie_url))
     try:
         response = requests.get(movie_url)
         movie_data = response.json()
+        if movie_id_override:
+            # A lookup by ID returns the movie itself rather than a list of results
+            if not movie_data.get('title'):
+                raise ValueError
+            movie_data = {'results': [movie_data]}
     except Exception:
-        logger(config, "ERROR: Failed to find results for {}".format(show_url))
+        logger(config, "ERROR: Failed to find results for {}".format(movie_url))
         return False, False
     
     # List all movies and find the one matching the year (within on year either side)
@@ -627,6 +651,7 @@ def cli_root(srcpath, dstpath, mediatype, action, infofile, shasum, chown, user,
             'tvdb_api_key':     o_config['mediasorter']['api']['tvdb']['key'],
             'tmdb_api_base':    o_config['mediasorter']['api']['tmdb']['url'],
             'tmdb_api_path':    o_config['mediasorter']['api']['tmdb']['path'],
+            'tmdb_api_movie_path':    o_config['mediasorter']['api']['tmdb'].get('movie_path', 'movie/{id}?api_key={key}'),
             'tmdb_api_key':     o_config['mediasorter']['api']['tmdb']['key'],
             'valid_extensions': o_config['mediasorter']['parameters']['valid_extensions'],
             'split_characters': o_config['mediasorter']['parameters']['split_characters'],
@@ -634,6 +659,8 @@ def cli_root(srcpath, dstpath, mediatype, action, infofile, shasum, chown, user,
             'suffix_the':       o_config['mediasorter']['parameters']['suffix_the'],
             'metainfo_map':     o_config['mediasorter']['parameters'].get('metainfo_map', []),
             'search_overrides': o_config['mediasorter'].get('search_overrides', {}),
+            'tv_id_overrides':  (o_config['mediasorter'].get('id_overrides') or {}).get('tv') or {},
+            'movie_id_overrides':  (o_config['mediasorter'].get('id_overrides') or {}).get('movie') or {},
             'tv_name_overrides':   o_config['mediasorter'].get('name_overrides', {}).get('tv', {}),
             'movie_name_overrides':   o_config['mediasorter'].get('name_overrides', {}).get('movie', {}),
             'log_to_file':      o_config['mediasorter']['logging']['file'],
