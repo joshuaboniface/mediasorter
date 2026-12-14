@@ -92,15 +92,16 @@ def sort_tv_file(config, srcpath, dstpath):
             if re.search(r'[Ee]pisode', element):
                 if sxxeyy_idx < 1:
                     sxxeyy_idx = idx
-                    if not re.findall(r'[0-9]+', element)[0]:
-                        next_match_flag_episode = True
-                        continue
-                    else:
-                        seid = re.findall(r'([0-9]+)', element)[0]
-                        episode_id = int(seid)
-            if next_match_flag_episode:
-                seid = re.findall(r'([0-9]+)', element)[0]
-                episode_id = int(seid)
+                seid = re.findall(r'[0-9]+', element)
+                if not seid:
+                    # The number is in a later element (e.g. "Episode 10")
+                    next_match_flag_episode = True
+                    continue
+                episode_id = int(seid[0])
+            if next_match_flag_episode and episode_id == 0:
+                seid = re.match(r'[0-9]+', element)
+                if seid:
+                    episode_id = int(seid.group(0))
             if episode_id > 0:
                 if season_id == 0:
                     season_id = 1
